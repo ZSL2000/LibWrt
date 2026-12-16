@@ -11,11 +11,26 @@
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/leds/common.h>
 
+/*
+ * SFP+（dp6 / port6）说明：
+ *  - gpio59 = 笼子 3.3V 使能，低有效（板上上拉到 3.3V，默认断电）。
+ *    用 pinctrl 的 output-low 直接驱动，不依赖 regulator 框架的使能时机。
+ *  - gpio34 = MOD_ABS，低电平在位，配上拉。
+ *  - gpio62 实测与 gpio34 同步变化，不是 TX_FAULT，本文件不再使用。
+ *  - gpio60 = uniphy2 rx（rx2），原本挂在 &switch 的 pinctrl 上但从没被应用，
+ *    这里一并移到 sfp_pins。
+ *  - 所有 SFP 相关 pad 都通过 &mdio 的 pinctrl-0 应用：
+ *    mdio 一定在 PHY attach 之前 probe，能保证"先供电、后识别模块"。
+ */
+
 / {
 	model = "Cradlepoint E320";
 	compatible = "cradlepoint,e320", "qcom,ipq8074";
 
 	aliases {
+		led-boot = &attn_red;
+		led-failsafe = &attn_red;
+		led-upgrade = &attn_red;
 		serial0 = &blsp1_uart5;
 		ethernet0 = &dp1;
 		ethernet1 = &dp2;
@@ -53,7 +68,7 @@
 	leds {
 		compatible = "gpio-leds";
 
-		attn-red {
+		attn_red: attn-red {
 			label = "red:attn";
 			gpios = <&tlmm 3 GPIO_ACTIVE_HIGH>;
 		};
@@ -62,7 +77,7 @@
 			label = "blue:vpn";
 			gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
 		};
-		
+
 		vpn-green {
 			label = "green:vpn";
 			gpios = <&tlmm 11 GPIO_ACTIVE_HIGH>;
@@ -71,6 +86,7 @@
 		mc400-green {
 			label = "green:mc400";
 			gpios = <&tlmm 15 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "phy0radio";
 		};
 
 		mc400-red {
@@ -86,11 +102,13 @@
 		modem-green {
 			label = "green:modem";
 			gpios = <&tlmm 6 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "phy1radio";
 		};
 
 		wifi {
 			label = "blue:wifi";
 			gpios = <&tlmm 10 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "phy0radio";
 		};
 
 		ss3 {
@@ -154,29 +172,24 @@
 		};
 	};
 
-	uniphy_pins: uniphy-pinmux {
-		mux {
+	sfp_pins: sfp-pins {
+		/* uniphy2 rx，10GBASE-R 用 */
+		sfp_uniphy {
 			pins = "gpio60";
 			function = "rx2";
 			bias-disable;
 		};
 
-		sfp_tx_disable {
+		/* 笼子 3.3V 使能，低有效，输出低 = 供电 */
+		sfp_pwr_pin {
 			pins = "gpio59";
 			function = "gpio";
 			drive-strength = <8>;
-			bias-pull-down;
+			bias-disable;
 			output-low;
 		};
 
-		sfp_tx_fault {
-			pins = "gpio62";
-			function = "gpio";
-			drive-strength = <8>;
-			bias-pull-up;
-			input-enable;
-		};
-
+		/* MOD_ABS，低电平在位 */
 		sfp_mod_present {
 			pins = "gpio34";
 			function = "gpio";
@@ -197,6 +210,201 @@
 	pinctrl-0 = <&i2c_pins>;
 	pinctrl-names = "default";
 
+	led-controller@28 {
+		compatible = "ti,lp5024";
+		reg = <0x28>;
+		pinctrl-0 = <&led_enable_pins>;
+		pinctrl-names = "default";
+		enable-gpios = <&tlmm 7 GPIO_ACTIVE_HIGH>;
+		vled-supply = <&l11>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		multi-led@0 {
+			reg = <0>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led44-42";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@1 {
+			reg = <1>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led41-39";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@2 {
+			reg = <2>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led38-36";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@3 {
+			reg = <3>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led35-33";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@4 {
+			reg = <4>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led32-30";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@5 {
+			reg = <5>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led29-27";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@6 {
+			reg = <6>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led26-24";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+
+		multi-led@7 {
+			reg = <7>;
+			color = <LED_COLOR_ID_WHITE>;
+			label = "led23-21";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@1 {
+				reg = <1>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+
+			led@2 {
+				reg = <2>;
+				color = <LED_COLOR_ID_WHITE>;
+			};
+		};
+	};
+	
 	led-controller@30 {
 		compatible = "awinic,aw21024";
 		reg = <0x30>;
@@ -386,7 +594,9 @@
 &mdio {
 	status = "okay";
 
-	pinctrl-0 = <&mdio_pins>;
+	/* sfp_pins 在这里一并应用：mdio 早于 PHY attach probe，
+	 * 能保证 SFP 供电在模块识别之前就建立 */
+	pinctrl-0 = <&mdio_pins &sfp_pins>;
 	pinctrl-names = "default";
 	reset-gpios = <&tlmm 37 GPIO_ACTIVE_LOW>;
 
@@ -437,9 +647,6 @@
 &switch {
 	status = "okay";
 
-	pinctrl-0 = <&uniphy_pins>;
-	pinctrl-names = "default";
-
 	switch_lan_bmp = <(ESS_PORT2 | ESS_PORT3 | ESS_PORT4 | ESS_PORT5 | ESS_PORT6)>;
 	switch_wan_bmp = <ESS_PORT1>;
 	switch_mac_mode = <MAC_MODE_PSGMII>;
@@ -478,7 +685,6 @@
 			phy_i2c_address = <30>;
 			phy-i2c-mode;
 			media-type = "sfp";
-			sfp_tx_dis_pin = <&tlmm 59 GPIO_ACTIVE_HIGH>;
 			sfp_mod_present_pin = <&tlmm 34 GPIO_ACTIVE_LOW>;
 		};
 	};
@@ -533,9 +739,9 @@
 	perst-gpios = <&tlmm 58 GPIO_ACTIVE_LOW>;
 };
 
-
 &wifi {
 	status = "okay";
 
 	qcom,ath11k-calibration-variant = "Cradlepoint-E320";
 };
+
